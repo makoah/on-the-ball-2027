@@ -29,3 +29,13 @@ Dit is een eerste speelbare versie. Spelersnamen komen uit fictieve combinaties 
 
 - `npm test` controleert onder meer speelprogramma, loopbanen, ontslag, stafkosten en ontwikkeling.
 - `npm run smoke` bouwt het spel en doorloopt de navigatie, wedstrijd en offline versie met een lokaal geïnstalleerde Google Chrome.
+
+## Samen spelen op Vercel
+
+Open [Aftrap 2027](https://on-the-ball-2027.vercel.app), kies **Samen spelen** en deel de eenmalige uitnodigingslink privé. De tweede speler kiest een andere club in dezelfde competitie. De toegangssleutel staat in de lokale browseropslag. Gebruik per persoon een eigen browserprofiel en wis de sitegegevens niet. Er is één actieve gedeelde competitie per browserprofiel, naast je solocarrière.
+
+Bij **Klaar voor de ronde** ontvangt de server je beslissingen. Zodra beide spelers klaar zijn simuleert de server alle wedstrijden en kunnen jullie je duel terugkijken. Tactische ingrepen tijdens de herhaling zijn uitgeschakeld. In deze modus blijven jullie bij dezelfde club. De server bewaart de competitie in een private Vercel Blob-store. Een eigen deployment vereist de gekoppelde variabele `BLOB_READ_WRITE_TOKEN`. De losse HTML-versie ondersteunt solo.
+
+## Horeca en seizoensdoelen
+
+Bespreek in de eerste ronde een doel met de voorzitter. Het bestuur beoordeelt dat na de laatste wedstrijd. Als directeur horeca zie je de bezetting, het gesimuleerde weer, verkoop per productgroep en omzet per bezoeker. De ontvangsten gaan naar de thuisclub. In solo kun je de assistent de uitduels laten afhandelen tot de volgende thuiswedstrijd of seizoenswissel. In een gedeelde competitie sla je per ronde je eigen herhaling over.

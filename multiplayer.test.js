@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as E from "./engine.js";
+import { round, submit } from "./multiplayer.js";
+test("twee clubs delen ook na een seizoenswissel dezelfde stand", () => {
+  let a = E.begin(0, 5),
+    b = E.begin(9, 3);
+  b.clubs = structuredClone(a.clubs);
+  for (let i = 0; i < 38; i++) {
+    for (let s of [a, b])
+      submit(s, [
+        ...(!s.week ? ["agree:0"] : []),
+        ...(s.auto[E.dilemma(s)[0]] ? [] : ["decide:0"]),
+      ]);
+    let [x, y] = round([a, b]);
+    if (i % 9 === 0) assert.deepEqual(x, y);
+    assert.deepEqual(a.clubs, b.clubs);
+    assert.equal(a.clubs[0].form.length, (i + 1) % 18);
+    assert.equal(a.reports[0].goals, x.frames[89][x.ids.indexOf(0)]);
+  }
+  assert.equal(a.history.length, 2);
+});
+test("horeca telt op en vooruitspoelen stopt thuis", () => {
+  const s = E.begin(0, 5);
+  E.agree(s, 1);
+  E.decide(s, 0);
+  E.start(s);
+  const v = s.live.venue;
+  let revenue = 0;
+  for (let n = 0; n < 90; n++) {
+    s.live.half = false;
+    E.tick(s);
+    let value = E.sales(v, n + 1).total;
+    assert.ok(value >= revenue);
+    revenue = value;
+  }
+  E.finish(s);
+  assert.equal(s.reports[0].sales, revenue);
+  assert.equal(E.forward(s), 1);
+  assert.equal(E.pair(s)[0], s.id);
+});

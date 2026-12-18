@@ -118,6 +118,7 @@ const reset = () => ({ pts: 0, gf: 0, ga: 0, form: [], xg: 0 });
 export function game() {
   let s = {
     year: 2027,
+    balanced: true,
     week: 0,
     id: 0,
     clubs: teams.map((name, id) => {
@@ -171,17 +172,19 @@ export const club = (s) => s.clubs[s.id],
           b.gf - a.gf ||
           a.id - b.id,
       );
-export function fixtures(w, l) {
+export function fixtures(w, l, balanced = true) {
   let a = Array.from({ length: 10 }, (_, i) => l * 10 + i);
   for (let i = 0; i < w % 9; i++) a.splice(1, 0, a.pop());
   return a
     .slice(0, 5)
     .map((id, i) =>
-      (((w % 9) + i) % 2 === 0) !== w >= 9 ? [id, a[9 - i]] : [a[9 - i], id],
+      (((balanced && i ? 0 : w % 9) + i) % 2 === 0) !== w >= 9
+        ? [id, a[9 - i]]
+        : [a[9 - i], id],
     );
 }
 export const pair = (s) =>
-  fixtures(s.week, club(s).league).find((a) => a.includes(s.id));
+  fixtures(s.week, club(s).league, !!s.balanced).find((a) => a.includes(s.id));
 export const score = (p) => p.skill * (0.58 + 0.0042 * p.fit);
 export function lineup(c) {
   return ["K", "V", "M", "A"].flatMap((pos, i) =>
@@ -342,6 +345,9 @@ export function prepare(s) {
     p.away = 1;
     log(s, p.name + " opgeroepen voor " + p.nat + ". Mist dit duel.");
   }
+  s.prospects = [0, 1].map((b) =>
+    player(c, pick(["V", "M", "A"]), b ? 76 : pick([60, 68, 73, 82])),
+  );
   s.market = ["K", "V", "M", "A"].map((pos) =>
     player(c, pos, 65 + Math.floor(Math.random() * 16)),
   );
@@ -357,7 +363,9 @@ export function decide(s, b) {
   if (s.event === 7 && !b)
     lineup(c).forEach((p) => (p.fit = clamp(p.fit - 10)));
   if (s.event === 8) {
-    let p = player(c, pick(["V", "M", "A"]), b ? 76 : pick([60, 68, 73, 82]));
+    let p =
+      s.prospects?.[b] ??
+      player(c, pick(["V", "M", "A"]), b ? 76 : pick([60, 68, 73, 82]));
     p.age = b ? 27 : 18;
     c.players.push(p);
     extra = " · " + p.name + " (" + p.skill + ")";
@@ -413,6 +421,7 @@ export function start(s) {
     press: c.press,
     tactic: c.tactic,
   };
+  venue(s);
   return true;
 }
 const build = [
@@ -458,8 +467,13 @@ export function tick(s) {
     c = club(s),
     xi = m.xi.map((i) => c.players[i]),
     op = s.clubs[m.ids[1 - side]],
-    diff = xi.reduce((a, p) => a + score(p), 0) / 11 - power(op),
-    t = m.tactic - 1;
+    diff =
+      xi.reduce((a, p) => a + score(p), 0) / 11 -
+      power(op) -
+      (m.rivalPress ?? 1) * 3 +
+      3,
+    t =
+      m.rivalTactic == null ? m.tactic - 1 : (m.tactic + m.rivalTactic) / 2 - 1;
   let own =
       Math.random() <
       clamp(
@@ -539,12 +553,14 @@ function result(a, b, g, h, x) {
     rep: Math.sign(g - h),
   });
 }
-export function finish(s) {
+export function finish(s, results = new Map()) {
   let m = s.live;
   if (!m || m.minute !== 90) return;
   let c = club(s),
     home = m.ids[0] === s.id,
-    gate = home ? Math.round((crowd(c) * (c.price + c.food)) / 1000) : 0;
+    v = venue(s),
+    turnover = sales(v, 90).total,
+    gate = home ? Math.round((v.attendance * c.price + turnover) / 1000) : 0;
   if (s.auto[12]) c.plan = c.cash < 500 ? 1 : 0;
   if (s.auto[13]) c.strategy = 0;
   let sponsor = sponsorship(c, home, Math.random());
@@ -552,15 +568,14 @@ export function finish(s) {
     gate + sponsor - wages(c) - 105 - staff(c) - [0, 40, 30][c.strategy];
   if (c.strategy === 1) c.youth += 1;
   if (c.strategy === 2) change(c, { fans: 2, rep: 1 });
-  let attendance = home ? crowd(c) : 0;
+  let attendance = home ? v.attendance : 0;
   if (home) {
-    net += Math.round((crowd(c) * c.menu) / 1000);
     change(c, { fans: -2 * c.menu });
   }
   c.cash += net;
   if (c.cash < 0) c.trust = clamp(c.trust - 10);
   for (let l = 0; l < 3; l++)
-    for (let [a, b] of fixtures(s.week, l)) {
+    for (let [a, b] of fixtures(s.week, l, !!s.balanced)) {
       let A = s.clubs[a],
         B = s.clubs[b],
         ours = m.ids[0] === a,
@@ -573,6 +588,12 @@ export function finish(s) {
               (a, b) => a + b,
             ),
           );
+      if (results.has(a))
+        ({
+          g: [g, h],
+          x,
+        } = results.get(a));
+      else results.set(a, { g: [g, h], x });
       result(A, B, g, h, x[0]);
       result(B, A, h, g, x[1]);
     }
@@ -597,6 +618,9 @@ export function finish(s) {
     home,
     net: c.cash - s.weekStart,
     attendance,
+    sales: home ? turnover : 0,
+    weather: v.weather,
+    temp: v.temp,
     goals: m.g[side],
     against: m.g[1 - side],
     x: m.x[side],
@@ -616,6 +640,7 @@ export function finish(s) {
       p.skill = clamp(p.skill + 1, 40, 95);
     }
   });
+  s.improved = (s.improved || 0) + improved;
   if (s.role !== 3 && s.role !== 8) {
     let bonus = [
       c.form[0] === "W" ? 3 : 0,
@@ -623,7 +648,7 @@ export function finish(s) {
       c.cash > s.weekStart ? 3 : 0,
       0,
       improved * 3,
-      home && attendance * (c.food + c.menu) >= 75000 && c.fans >= 55 ? 5 : 0,
+      home && turnover >= 75000 && c.fans >= 55 ? 5 : 0,
       c.cash >= 1500 && c.cash > s.weekStart ? 4 : 0,
       table(s).indexOf(c) < 3 &&
       c.players.some((p) => p.age <= 21 && p.apps > 0)
@@ -652,6 +677,26 @@ export function finish(s) {
   let end = s.week === 18,
     rank = table(s).indexOf(c) + 1;
   if (end) {
+    if (s.agreement) {
+      let a = s.agreement,
+        value = objective(s)[1],
+        ok = value >= a.target;
+      change(c, { trust: ok ? a.bonus : -a.bonus });
+      s.review =
+        (ok ? "Gehaald" : "Niet gehaald") +
+        " · " +
+        a.name +
+        " · " +
+        value +
+        " / " +
+        a.target +
+        " · bestuur " +
+        (ok ? "+" : "−") +
+        a.bonus;
+      log(s, s.review);
+    }
+    s.agreement = null;
+    s.improved = 0;
     change(c, {
       cash: (11 - rank) * 95,
       trust:
@@ -666,6 +711,7 @@ export function finish(s) {
       cash: c.cash,
     });
     s.year++;
+    s.balanced = true;
     s.week = 0;
     for (let a of s.clubs) {
       Object.assign(a, reset(), { promise: 0, food: 4 });
@@ -708,6 +754,9 @@ export function finish(s) {
 export function join(s, id) {
   if (!s.offers.includes(id)) return;
   club(s).players.forEach((p) => (p.away = 0));
+  s.agreement = null;
+  s.improved = 0;
+  s.review = null;
   s.id = id;
   s.fired = false;
   s.offers = [];
@@ -772,4 +821,114 @@ export function sponsorship(c, home, roll) {
   return (
     [95, 125, roll < 0.65 ? 155 : 20][c.plan] - (home && c.plan === 1 ? 75 : 0)
   );
+}
+
+export function venue(s) {
+  const m = s.live,
+    h = s.clubs[m.ids[0]];
+  if (!m.venue) {
+    const temp =
+      [22, 20, 18, 16, 14, 12, 10, 8, 7, 5, 4, 6, 9, 11, 13, 16, 18, 21][
+        s.week
+      ] + pick([-4, -2, 0, 2, 4]);
+    const rain = Math.random() < 0.3,
+      weather = rain
+        ? temp < 2
+          ? "Sneeuw"
+          : "Regen"
+        : pick(["Helder", "Bewolkt", "Halfbewolkt"]);
+    const attendance = Math.round(crowd(h) * (rain ? 0.93 : 1));
+    const hot = temp < 12 ? 0.42 : 0.16,
+      cold = temp > 18 ? 0.54 : 0.32;
+    const revenue =
+      attendance *
+      Math.max(0.5, h.food + h.menu) *
+      (rain ? 1.06 : 1) *
+      (temp > 18 || temp < 10 ? 1.08 : 1);
+    m.venue = {
+      temp,
+      weather,
+      attendance,
+      seats: h.seats,
+      host: h.name,
+      items: ["Warme dranken", "Koude dranken", "Snacks"].map((name, i) => {
+        let price = [3, 4, 5][i];
+        return {
+          name,
+          price,
+          count: Math.round((revenue * [hot, cold, 1 - hot - cold][i]) / price),
+        };
+      }),
+    };
+  }
+  return m.venue;
+}
+export function sales(v, min) {
+  const items = v.items.map((a, i) => {
+    let fraction =
+      0.19 +
+      (0.36 * Math.min(min, 45)) / 45 +
+      (min >= 45 ? 0.29 : 0) +
+      (0.16 * Math.max(0, min - 45)) / 45;
+    let count = Math.floor(
+      a.count * (min === 90 ? 1 : fraction ** [0.9, 1, 1.15][i]),
+    );
+    return { ...a, count, total: count * a.price };
+  });
+  return { items, total: items.reduce((a, b) => a + b.total, 0) };
+}
+export function objective(s) {
+  const c = club(s),
+    r = s.reports.filter((d) => d.year === s.year && d.club === s.id && d.home);
+  return [
+    ["competitiepunten", c.pts, 22, 32],
+    ["teamsterkte", Math.floor(power(c)), 67, 72],
+    ["fansteun (%)", c.fans, 70, 85],
+    ["competitiepunten", c.pts, 22, 32],
+    ["groeipunten in jouw linie", s.improved || 0, 5, 10],
+    [
+      "gemiddelde horecaomzet per thuisduel (€)",
+      Math.round(r.reduce((a, b) => a + (b.sales || 0), 0) / (r.length || 1)),
+      65000,
+      85000,
+    ],
+    ["clubsaldo (× € 1.000)", c.cash, 1800, 3200],
+    ["competitiepunten", c.pts, 26, 36],
+    ["bestuursvertrouwen (%)", c.trust, 65, 85],
+  ][s.agreement?.role ?? s.role];
+}
+export function agree(s, i) {
+  if (s.agreement || s.week !== 0 || s.live) return;
+  let [name, , low, high] = objective(s);
+  s.agreement = {
+    name,
+    role: s.role,
+    target: i ? high : low,
+    bonus: i ? 12 : 6,
+  };
+  log(s, "Seizoensafspraak · " + name + " ≥ " + s.agreement.target);
+}
+export function forward(s) {
+  let skipped = 0;
+  while (
+    !s.fired &&
+    !s.live &&
+    s.role === 5 &&
+    pair(s)[1] === s.id &&
+    (s.week || s.agreement)
+  ) {
+    const auto = s.auto[2];
+    if (!s.resolved && dilemma(s)[0] === 2)
+      decide(s, Number(club(s).cash < 250));
+    if (!start(s)) break;
+    while (s.live.minute < 90) {
+      s.live.half = false;
+      tick(s);
+    }
+    finish(s);
+    s.auto[2] = auto;
+    skipped++;
+    if (!s.week) break;
+  }
+  return skipped;
 }

@@ -1,3 +1,4 @@
+import { apply } from "./moves.js";
 import "@fontsource-variable/inter";
 import "./style.css";
 import {
@@ -149,7 +150,8 @@ function catering() {
             n === c.menu ? "active" : "",
           ),
           money(Math.round((E.crowd(c) * (c.food + n)) / 1000)) +
-            sub(-2 * n + " fanpunten"),
+            sub(-2 * n + " fanpunten") +
+            bar((100 * (c.food + n)) / (c.food + 2)),
         ),
       )
       .join(""),
@@ -257,7 +259,7 @@ function standings(short = false) {
 }
 function hero(m) {
   let [a, b] = (m ? m.ids : E.pair(s)).map((id) => s.clubs[id]);
-  return `<article><label>${m ? (m.minute === 90 ? "Eindsignaal" : m.half ? "Rust" : paused ? "Gepauzeerd" : "● LIVE") : "Volgende wedstrijd"} · Speelronde ${s.week + 1}</label><div class="match">${[a, b].map((x) => `<div>${badge(x.id, 76)}${x.name}</div>`).join(m ? "<strong>" + m.g.join(" – ") + sub(m.minute + "′") + "</strong>" : '<strong class="vs">VS</strong>')}</div><span>${icon("MapPin")} ${a.id === 0 ? "Rijnpark" : a.name + " Arena"}　 ${icon("Clock3")} 20.00 uur</span></article>`;
+  return `<article><label>${m ? (m.minute === 90 ? "Eindsignaal" : m.half ? "Rust" : paused ? "Gepauzeerd" : replay ? "Terugkijken" : "● LIVE") : "Volgende wedstrijd"} · Speelronde ${(replay?.week ?? s.week) + 1}</label><div class="match">${[a, b].map((x) => `<div>${badge(x.id, 76)}${x.name}</div>`).join(m ? "<strong>" + m.g.join(" – ") + sub(m.minute + "′") + "</strong>" : '<strong class="vs">VS</strong>')}</div><span>${icon("MapPin")} ${a.id === 0 ? "Rijnpark" : a.name + " Arena"}　 ${icon("Clock3")} 20.00 uur</span></article>`;
 }
 const metrics = () =>
   '<div class="metrics">' +
@@ -329,10 +331,12 @@ function issue() {
 function home() {
   let op = s.clubs[E.pair(s).find((id) => id !== c.id)];
   return grid(
-    hero() +
+    meeting() +
+      fastButton() +
+      hero() +
       metrics() +
       progress() +
-      (s.role === 5 ? catering() : "") +
+      (s.role === 5 ? catering() + historyChart() : "") +
       issue() +
       card(
         "Laatste berichten",
@@ -683,6 +687,8 @@ function reports() {
         "xG",
         "xG tegen",
         "Publiek thuis",
+        "Horeca",
+        "Weer",
         "Weeksaldo",
       ]
         .map((k) => "<th>" + k + "</th>")
@@ -702,6 +708,8 @@ function reports() {
               d.x.toFixed(2),
               d.xa.toFixed(2),
               d.home ? fmt(d.attendance) : "—",
+              d.sales ? "€ " + fmt(d.sales) : "—",
+              d.weather ? d.weather + " " + d.temp + " °C" : "—",
               money(d.net),
             ]
               .map((t) => "<td>" + t + "</td>")
@@ -761,6 +769,368 @@ function career() {
     card("Nieuwe carrière", setup())
   );
 }
+function salesChart(v, minute) {
+  const values = Array.from(
+    { length: minute + 1 },
+    (_, i) => E.sales(v, i).total,
+  );
+  let max = Math.ceil(Math.max(80000, ...values) / 20000) * 20000;
+  let points = values
+    .map((n, i) => i * 4 + "," + (110 - (n / max) * 100))
+    .join(" ");
+  return (
+    '<div class="trend"><label>Omzetverloop · € ' +
+    fmt(max) +
+    ' schaal</label><svg class="badge" viewBox="0 0 360 116" role="img" aria-label="Cumulatieve horecaomzet"><path d="M0 10H360M0 60H360M0 110H360M180 0V110" stroke="#394a61" stroke-dasharray="4 4"/><polygon points="0,110 ' +
+    points +
+    " " +
+    minute * 4 +
+    ',110" fill="#54e9bf22"/><polyline points="' +
+    points +
+    '" stroke="#54e9bf" stroke-width="3" fill="none"/><circle cx="' +
+    minute * 4 +
+    '" cy="' +
+    (110 - (values.at(-1) / max) * 100) +
+    '" r="4" fill="#54e9bf"/></svg><div class="axis">Aftrap<span>Rust</span>90′</div></div>'
+  );
+}
+function historyChart() {
+  let d = s.reports
+    .filter((d) => d.club === c.id && d.home && d.sales)
+    .slice(0, 6)
+    .reverse();
+  if (!d.length) return "";
+  let max = Math.max(...d.map((x) => x.sales), 85000);
+  return card(
+    "Omzet thuisduels",
+    '<div class="pad">' +
+      d
+        .map(
+          (x) =>
+            '<div class="axis">' +
+            s.clubs[x.opp].name +
+            "<b>€ " +
+            fmt(x.sales) +
+            "</b></div>" +
+            bar((100 * x.sales) / max) +
+            sub(
+              fmt(x.attendance) +
+                " bezoekers · " +
+                x.temp +
+                " °C · " +
+                x.weather,
+            ),
+        )
+        .join("") +
+      "</div>",
+  );
+}
+function fastButton() {
+  if (
+    s.role !== 5 ||
+    E.pair(s)[0] === s.id ||
+    online?.ready ||
+    online?.invite ||
+    (!s.week && !s.agreement)
+  )
+    return "";
+  return (
+    '<section class="pad">' +
+    btn(
+      "forward",
+      online
+        ? "Uitduel overslaan en klaar melden"
+        : "Naar volgende thuiswedstrijd →",
+      "primary",
+    ) +
+    sub(
+      online
+        ? "Je wacht per ronde op je vriend."
+        : "Je assistent regelt openstaande keuzes bij uitduels. Stopt ook bij de seizoenswissel.",
+    ) +
+    "</section>"
+  );
+}
+
+function stadium(m) {
+  let v = E.venue(s),
+    a = E.sales(v, m.minute),
+    pct = (100 * v.attendance) / v.seats;
+  return (
+    card(
+      "Stadion · " + v.host,
+      row(
+        {
+          Helder: "☀️",
+          Regen: "🌧️",
+          Sneeuw: "❄️",
+          Halfbewolkt: "⛅",
+          Bewolkt: "☁️",
+        }[v.weather] +
+          " " +
+          v.weather +
+          " · " +
+          v.temp +
+          " °C",
+        fmt(v.attendance) + " bezoekers",
+      ) +
+        '<div class="pad">' +
+        bar(pct) +
+        sub(pct.toFixed(1) + "% bezet · " + fmt(v.seats) + " plaatsen") +
+        "</div>",
+    ) +
+    card(
+      "Kassastand · " + m.minute + "′",
+      row(
+        "Horecaomzet" +
+          sub(
+            m.ids[0] === s.id
+              ? "Eigen stadion"
+              : "Uitduel · omzet voor de thuisclub",
+          ),
+        '<strong class="turnover">€ ' + fmt(a.total) + "</strong>",
+      ) +
+        salesChart(v, m.minute) +
+        a.items
+          .map((item) =>
+            row(
+              item.name +
+                sub(fmt(item.count) + " × € " + item.price) +
+                bar((100 * item.total) / a.total),
+              "€ " + fmt(item.total),
+            ),
+          )
+          .join("") +
+        row(
+          "Per bezoeker",
+          "€ " + (a.total / v.attendance).toFixed(2).replace(".", ","),
+        ) +
+        row("Kaartverkoop", "€ " + fmt(v.attendance * s.clubs[m.ids[0]].price)),
+    )
+  );
+}
+function meeting() {
+  if (s.agreement) {
+    let [name, n] = E.objective(s);
+    return card(
+      "Seizoensafspraak",
+      row(name, fmt(n) + " / " + fmt(s.agreement.target)) +
+        bar(E.clamp((100 * n) / s.agreement.target)),
+    );
+  }
+  if (s.week !== 0) return "";
+  let [name, n, low, high] = E.objective(s);
+  return card(
+    "Seizoensgesprek · " + c.name,
+    '<div class="pad"><label>Noor de Graaf · voorzitter</label><h3>' +
+      (s.history.length ? "Welkom terug" : "Aangenaam, ik ben Noor") +
+      "</h3><p>" +
+      (s.review ? s.review + ". " : "") +
+      "Als " +
+      E.roles[s.role].toLowerCase() +
+      " werk je dit seizoen met mij samen. We starten met " +
+      money(c.cash) +
+      " in kas en " +
+      c.fans +
+      "% fansteun. " +
+      (s.role === 5
+        ? "Bij normaal weer en volle tribunes verwacht ik ongeveer € " +
+          fmt(c.seats * (c.food + c.menu)) +
+          " per thuisduel. "
+        : "") +
+      "Wat durf je toe te zeggen?</p><h3>" +
+      name +
+      "</h3>" +
+      [low, high]
+        .map((x, i) =>
+          btn(
+            "agree:" + i,
+            (i ? "Ik mik op " : "Ik kies voor ") +
+              fmt(x) +
+              sub("Bestuursvertrouwen ±" + (i ? 12 : 6) + " bij de evaluatie"),
+            "choice",
+          ),
+        )
+        .join("") +
+      "</div>",
+  );
+}
+const onlineKey = "aftrap.duo",
+  stored = () => JSON.parse(localStorage.getItem(onlineKey) || "null");
+let online = null,
+  moves = [],
+  watch,
+  busy = false,
+  lobby = false,
+  invite = location.hash.match(
+    /^#join=([a-f0-9]{48})\.([a-f0-9]{48})\.(\d{1,2})$/,
+  ),
+  replay = null;
+function saveMoves() {
+  localStorage.setItem(
+    onlineKey,
+    JSON.stringify({
+      room: online.room,
+      token: online.token,
+      turn: online.turn,
+      moves,
+    }),
+  );
+}
+function duoButton() {
+  return location.protocol === "file:"
+    ? ""
+    : btn("duo", stored() ? "Hervat samen spelen" : "Samen spelen", "active");
+}
+function banner() {
+  return card(
+    "Samen spelen",
+    row(
+      online.other == null
+        ? "Wacht op je vriend"
+        : c.name + " & " + s.clubs[online.other].name,
+      btn("solo", "Naar solo"),
+    ) +
+      (online.invite
+        ? '<div class="pad">' +
+          btn("copy", "Uitnodigingslink kopiëren", "primary") +
+          sub(
+            "Deel de link met één vriend. Gebruik allebei dezelfde browser als bij de start van je eigen carrière.",
+          ) +
+          "</div>"
+        : "") +
+      (online.ready
+        ? '<p class="pad">Jouw keuzes zijn binnen. Wachten tot je vriend klaar is…</p>'
+        : ""),
+  );
+}
+function advance() {
+  if (!replay) return E.tick(s);
+  let m = s.live,
+    f = replay.frames[m.minute++];
+  m.g = f.slice(0, 2);
+  m.x = f.slice(2, 4);
+  m.pos = f.slice(4, 6);
+  m.shots = f.slice(6);
+  m.feed = replay.feed.filter((a) => a.min <= m.minute);
+  m.half = m.minute === 45;
+}
+function lobbyScreen() {
+  lobby = true;
+  clearTimeout(timer);
+  app.innerHTML =
+    '<div class="welcome">' +
+    card(
+      "Samen spelen · " +
+        (invite ? "kies een andere club" : "nieuwe competitie"),
+      '<p class="pad">Kies je club en functie. Zodra jullie beiden klaar zijn, speelt de server de ronde. Je kunt je eigen wedstrijd daarna terugkijken. Jullie houden je eigen club, ook bij slechte resultaten. Je solocarrière blijft apart bewaard.</p>' +
+        btn("solo", "Terug naar solo") +
+        setup(),
+    ) +
+    "</div>";
+  if (invite)
+    for (let opt of [...document.querySelector("#team").options])
+      if (
+        +opt.value === +invite[3] ||
+        Math.floor(+opt.value / 10) !== Math.floor(+invite[3] / 10)
+      )
+        opt.remove();
+}
+async function request(op, extra = {}) {
+  if (busy) return;
+  busy = true;
+  clearTimeout(watch);
+  if (op !== "poll") app.setAttribute("aria-busy", "true");
+  try {
+    const info = online || stored() || {};
+    const send = () =>
+      fetch("/api/league", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op,
+          room: info.room,
+          token: info.token,
+          turn: info.turn,
+          ...extra,
+        }),
+      });
+    let response = await send();
+    if (response.status === 409 && op === "ready") response = await send();
+    if (!response.ok)
+      throw Error(
+        response.status === 403
+          ? "De uitnodiging is al gebruikt of je toegang ontbreekt."
+          : "Verbinding met de competitie mislukt. Probeer opnieuw.",
+      );
+    let data = await response.json();
+    if (
+      op === "poll" &&
+      data.turn === online.turn &&
+      data.other === online.other &&
+      data.ready === online.ready
+    )
+      return;
+    if (data.game) {
+      s = data.game;
+      moves =
+        data.turn === info.turn && op === "resume" && !data.ready
+          ? info.moves || []
+          : [];
+      for (let a of moves) apply(s, a);
+      if (data.ready) s.live = null;
+      if (data.turn === Number(localStorage.getItem("skip." + data.room)))
+        localStorage.setItem("seen." + data.room, data.turn);
+      if (
+        data.replay &&
+        data.turn > Number(localStorage.getItem("seen." + data.room) || 0)
+      ) {
+        replay = data.replay;
+        s.live = {
+          ...replay,
+          minute: 0,
+          feed: [],
+          g: [0, 0],
+          x: [0, 0],
+          shots: [0, 0],
+          pos: [0, 0],
+          subs: [],
+          xi: [],
+        };
+        paused = false;
+        speed = 1;
+      }
+    }
+    online = {
+      room: data.room,
+      token: data.token,
+      other: data.other,
+      turn: data.turn,
+      ready: data.ready,
+      invite: data.invite,
+    };
+    saveMoves();
+    lobby = false;
+    fresh = false;
+    page = 0;
+    history.replaceState(null, "", "#duo");
+    render();
+  } catch (e) {
+    if (op !== "poll") {
+      alert(e.message);
+      if (op === "resume") {
+        location.hash = "";
+        location.reload();
+      }
+    }
+  } finally {
+    app.removeAttribute("aria-busy");
+    busy = false;
+    if (online && (online.ready || online.invite))
+      watch = setTimeout(() => request("poll"), document.hidden ? 30000 : 4500);
+  }
+}
+
 function live() {
   let m = s.live;
   let stats = [
@@ -773,6 +1143,12 @@ function live() {
   ];
   return grid(
     hero(m) +
+      (s.role === 5 && m.ids[1] === s.id && !online
+        ? '<div class="skip">' +
+          btn("skipLive", "Naar volgende thuiswedstrijd →", "active") +
+          sub("De assistent regelt de resterende uitduels.") +
+          "</div>"
+        : "") +
       card(
         "Livecommentaar",
         '<div class="feed">' +
@@ -799,28 +1175,32 @@ function live() {
       "Wedstrijddata",
       stats.map(([t, [a, b]]) => row(a + "　" + t, b)).join(""),
     ) +
-      tactics(m) +
-      card(
-        "Wissels · " + m.subs.length + "/5",
-        m.xi
-          .map((i) => {
-            let p = c.players[i],
-              j = c.players.findIndex(
-                (q, k) =>
-                  q.pos === p.pos &&
-                  !q.away &&
-                  !m.xi.includes(k) &&
-                  !m.subs.includes(k),
-              );
-            return row(
-              p.name + sub(p.pos + " · " + p.fit + "% fit"),
-              j < 0 || m.subs.length >= 5 || m.minute === 90
-                ? ""
-                : btn("sub:" + i + ":" + j, "↔ " + c.players[j].name),
-            );
-          })
-          .join(""),
-      ),
+      (s.role === 5
+        ? stadium(m)
+        : replay
+          ? ""
+          : tactics(m) +
+            card(
+              "Wissels · " + m.subs.length + "/5",
+              m.xi
+                .map((i) => {
+                  let p = c.players[i],
+                    j = c.players.findIndex(
+                      (q, k) =>
+                        q.pos === p.pos &&
+                        !q.away &&
+                        !m.xi.includes(k) &&
+                        !m.subs.includes(k),
+                    );
+                  return row(
+                    p.name + sub(p.pos + " · " + p.fit + "% fit"),
+                    j < 0 || m.subs.length >= 5 || m.minute === 90
+                      ? ""
+                      : btn("sub:" + i + ":" + j, "↔ " + c.players[j].name),
+                  );
+                })
+                .join(""),
+            )),
   );
 }
 function render() {
@@ -832,11 +1212,12 @@ function render() {
   if (fresh) {
     app.innerHTML =
       '<div class="welcome"><article><label>Aftrap 2027</label><h1>Begin je carrière</h1></article>' +
+      duoButton() +
       card("Kies je functie", setup()) +
       "</div>";
     return;
   }
-  localStorage.setItem(key, JSON.stringify(s));
+  if (!online) localStorage.setItem(key, JSON.stringify(s));
   let pages = [
     home,
     squad,
@@ -851,7 +1232,9 @@ function render() {
       card(
         "Speelschema",
         Array.from({ length: 18 }, (_, w) => {
-          let [a, b] = E.fixtures(w, c.league).find((x) => x.includes(c.id));
+          let [a, b] = E.fixtures(w, c.league, !!s.balanced).find((x) =>
+            x.includes(c.id),
+          );
           return row(
             w + 1 + ".　" + s.clubs[a].name + " – " + s.clubs[b].name,
             w === s.week ? "Volgende" : c.form[s.week - 1 - w] || "",
@@ -864,7 +1247,16 @@ function render() {
     career,
     () => reports() + card("Clubjournaal", journal(100)),
   ];
-  app.innerHTML = `<aside><div class="brand">${icon("Goal")} AFTRAP <em>2027</em></div><div class="club">${badge(c.id, 40)}<div>${c.name}${sub(E.roles[s.role])}</div></div><nav>${nav.map((t, i) => ([0, 1, 6].includes(i) ? "<label>" + { 0: "Kantoor", 1: "Voetbal", 6: "Organisatie" }[i] + "</label>" : "") + btn("page:" + i, icon(Object.keys(icons)[i]) + t, !m && page === i ? "active" : "")).join("")}</nav><footer>${icon("Check")} Lokaal opgeslagen</footer></aside><main><header><div><label>${E.countries[c.league]}　/　Seizoen ${s.year}–${String(s.year + 1).slice(-2)}</label><h1>${m ? "Wedstrijdcentrum" : nav[page]}</h1></div><span>${icon("CalendarDays")} ${dt.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })}${m || s.fired ? "" : btn("play", "Wedstrijd spelen " + icon("Play"), "primary")}</span></header>${m ? live() : pages[page]()}</main>`;
+  app.innerHTML = `<aside><div class="brand">${icon("Goal")} AFTRAP <em>2027</em></div><div class="club">${badge(c.id, 40)}<div>${c.name}${sub(E.roles[s.role])}</div></div><nav>${nav.map((t, i) => ([0, 1, 6].includes(i) ? "<label>" + { 0: "Kantoor", 1: "Voetbal", 6: "Organisatie" }[i] + "</label>" : "") + btn("page:" + i, icon(Object.keys(icons)[i]) + t, !m && page === i ? "active" : "")).join("")}</nav><footer>${icon("Check")} ${online ? "Gedeelde competitie" : "Lokaal opgeslagen"}</footer></aside><main><header><div><label>${E.countries[c.league]}　/　Seizoen ${s.year}–${String(s.year + 1).slice(-2)}</label><h1>${m ? "Wedstrijdcentrum" : nav[page]}</h1></div><span>${icon("CalendarDays")} ${dt.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })}${m || s.fired || online?.ready || online?.invite ? "" : btn("play", (online ? "Klaar voor de ronde " : "Wedstrijd spelen ") + icon("Play"), "primary")}</span></header>${m ? live() : (online ? banner() : page === 0 ? duoButton() : "") + pages[page]()}</main>`;
+  if (online && !m)
+    for (let b of app.querySelectorAll("button")) {
+      const k = b.dataset.a.split(":")[0];
+      if (
+        ["reset", "join"].includes(k) ||
+        (online.ready && !["page", "solo", "league"].includes(k))
+      )
+        b.disabled = true;
+    }
   createIcons({ icons });
   for (let b of app.querySelectorAll("button")) {
     let [k, v] = b.dataset.a.split(":"),
@@ -901,9 +1293,11 @@ function render() {
       b.title = "Buiten je functie";
     }
   }
+  if (m && s.role === 5)
+    document.querySelector(".grid").classList.add("hospitality");
   if (m && !paused && !m.half && m.minute < 90)
     timer = setTimeout(() => {
-      E.tick(s);
+      advance();
       render();
     }, 820 / speed);
 }
@@ -912,20 +1306,93 @@ app.onclick = (e) => {
   if (!action) return;
   let [k, v, w] = action.split(":"),
     i = +v,
-    p = c.players[i],
+    p = c?.players[i],
     m = s.live;
   if (
+    !lobby &&
     m &&
-    !["pause", "speed", "sim", "sub", "press", "tactic", "finish"].includes(k)
+    ![
+      "skipLive",
+      "pause",
+      "speed",
+      "sim",
+      "sub",
+      "press",
+      "tactic",
+      "finish",
+    ].includes(k)
   )
     return;
+  if (busy && k !== "page") return;
+  if (k === "solo") {
+    location.hash = "";
+    location.reload();
+    return;
+  }
+  if (k === "duo") return stored() ? request("resume") : lobbyScreen();
+  if (k === "copy") {
+    let link =
+      location.origin +
+      "/#join=" +
+      online.room +
+      "." +
+      online.invite +
+      "." +
+      s.id;
+    navigator.clipboard
+      .writeText(link)
+      .then(() => (e.target.closest("button").textContent = "Link gekopieerd"))
+      .catch(() => prompt("Kopieer deze link", link));
+    return;
+  }
+  if (
+    lobby &&
+    k === "reset" &&
+    stored() &&
+    invite &&
+    stored().room !== invite[1] &&
+    !confirm(
+      "Hiermee vervang je je toegang tot de huidige gedeelde competitie. Doorgaan?",
+    )
+  )
+    return;
+  if (lobby && k === "reset")
+    return request(invite ? "join" : "create", {
+      id: +document.querySelector("#team").value,
+      role: i,
+      pos: document.querySelector("#line").value,
+      ...(invite ? { room: invite[1], invite: invite[2] } : {}),
+    });
   if (k === "page") {
     page = i;
     league = null;
     window.scrollTo(0, 0);
   }
-  if (k === "decide") E.decide(s, i);
+
+  if (k === "forward") {
+    if (online) {
+      if (!s.resolved && !s.auto[E.dilemma(s)[0]]) {
+        page = 0;
+        render();
+        document.querySelector(".choice")?.scrollIntoView();
+        return;
+      }
+      localStorage.setItem("skip." + online.room, online.turn + 1);
+      return request("ready", { moves });
+    }
+    E.forward(s);
+    page = 0;
+    window.scrollTo(0, 0);
+  }
   if (k === "play") {
+    if (!s.week && !s.agreement) {
+      page = 0;
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (online && (s.resolved || s.auto[E.dilemma(s)[0]]))
+      return request("ready", { moves });
     if (!E.start(s)) {
       page = 0;
       render();
@@ -935,15 +1402,29 @@ app.onclick = (e) => {
     paused = false;
     window.scrollTo(0, 0);
   }
-  if (k === "finish") {
+  if (k === "skipLive" && !online && s.role === 5) {
+    while (m.minute < 90) {
+      m.half = false;
+      E.tick(s);
+    }
     E.finish(s);
+    if (s.week) E.forward(s);
+    page = 0;
+    window.scrollTo(0, 0);
+  }
+  if (k === "finish") {
+    if (replay) {
+      localStorage.setItem("seen." + online.room, online.turn);
+      replay = null;
+      s.live = null;
+    } else E.finish(s);
     page = s.offers.length ? 8 : 0;
     window.scrollTo(0, 0);
   }
   if (k === "sim") {
     while (m.minute < 90) {
       m.half = false;
-      E.tick(s);
+      advance();
     }
   }
   if (k === "pause") {
@@ -957,43 +1438,12 @@ app.onclick = (e) => {
     m.subs.push(i);
     m.xi[m.xi.indexOf(i)] = +w;
   }
-  if (k === "strategy" || k === "plan") {
-    c[k] = i;
-    s.auto[k === "plan" ? 12 : 13] = false;
-  }
-  if (k === "auto") s.auto[i] = !s.auto[i];
-  if (k === "promote") E.promote(s);
-  if (k === "menu") {
-    c.menu = i;
-    s.auto[2] = false;
-  }
   if (k === "league") league = i;
-  if (k === "start") {
-    p.start = !p.start;
-    s.auto[10] = false;
+  if (!m && apply(s, action) && online) {
+    moves.push(action);
+    saveMoves();
   }
-  if (k === "extend" && c.cash >= 65 && p.years < 5) {
-    p.years++;
-    c.cash -= 65;
-  }
-  if (k === "personal") p.personal = !p.personal;
-  if (k === "buy") {
-    let [q] = s.market.splice(i, 1);
-    c.cash -= cost(q);
-    c.players.push(q);
-    E.log(s, q.name + " aangetrokken voor " + money(cost(q)));
-  }
-  if (["press", "tactic"].includes(k)) (m || c)[k] = i;
-  if (k === "price") {
-    c.price = i;
-    s.auto[1] = false;
-  }
-  if (["training", "focus", "advice"].includes(k)) {
-    s.auto[9] = false;
-    if (k === "advice") E.advise(c);
-    else c[k] = k === "focus" ? focus[i] : i;
-  }
-  if (k.startsWith("coach")) c.coaches[+k.at(-1)] = i + 1;
+  if (m && ["press", "tactic"].includes(k)) m[k] = i;
   if (k === "join") {
     E.join(s, i);
     page = 0;
@@ -1007,4 +1457,6 @@ app.onclick = (e) => {
   }
   render();
 };
-render();
+if (invite && stored()?.room !== invite[1]) lobbyScreen();
+else if ((invite || location.hash === "#duo") && stored()) request("resume");
+else render();
