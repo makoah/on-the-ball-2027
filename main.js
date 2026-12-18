@@ -1,4 +1,11 @@
-import { catalogue, settings, plan } from "./kitchen.js";
+import {
+  catalogue,
+  settings,
+  plan,
+  supply,
+  quote,
+  suppliers,
+} from "./kitchen.js";
 import { apply } from "./moves.js";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -334,6 +341,149 @@ function staffing(model, n, temp) {
   );
 }
 
+let negotiating = null,
+  grades = [2, 3, 5],
+  bids = [],
+  signed = "";
+const stars = (g) => "★".repeat(g) + "☆".repeat(5 - g);
+function negotiation(model, n, temp, v) {
+  const i = negotiating,
+    product = model.products[i],
+    current = supply(c, i, product.stock),
+    deal = c.deals?.[i];
+  return (
+    '<div class="trade">' +
+    btn("closeTrade", "← Horecaplanning") +
+    "<h1>Inkoop · " +
+    catalogue[i][0] +
+    "</h1>" +
+    '<div class="options">' +
+    catalogue
+      .map(([name], index) =>
+        btn("trade:" + index, name, index === i ? "active" : ""),
+      )
+      .join("") +
+    "</div>" +
+    card(
+      "Huidige afspraak",
+      row(
+        current.name +
+          sub(
+            stars(current.grade) +
+              " · " +
+              fmt(product.stock) +
+              " stuks à " +
+              euro(current.cost),
+          ),
+        euro(current.cost * product.stock),
+      ) +
+        (deal
+          ? row(
+              deal.minimum
+                ? "Onder " +
+                    fmt(deal.minimum) +
+                    " stuks betaal je " +
+                    euro(deal.ask / 100) +
+                    " per stuk."
+                : "Geen minimale afname.",
+              btn("house:" + i, "Terug naar huisleverancier"),
+            )
+          : "") +
+        '<p class="pad">Kies de kwaliteit en doe een bod per stuk. Vanaf 2.500 en 5.000 stuks is er meer onderhandelingsruimte. Je afspraak blijft gelden tot je wisselt. Bij een kleinere bestelling vervalt de korting voor dat duel.</p>',
+    ) +
+    (!product.enabled
+      ? "<p>Dit product staat uit. Zet het aan in de planning om het effect op je resultaat te zien.</p>"
+      : "") +
+    '<div class="quotes">' +
+    suppliers
+      .map((supplier, j) => {
+        let grade = grades[j],
+          bid = bids[j],
+          q = quote(i, product.stock, j, grade, bid),
+          price = (q.cents ?? q.ask) / 100;
+        let forecast = plan(
+          {
+            ...c,
+            kitchen: model,
+            deals: {
+              ...c.deals,
+              [i]: {
+                vendor: j,
+                grade,
+                minimum: 0,
+                cents: Math.round(price * 100),
+              },
+            },
+          },
+          n,
+          temp,
+        );
+        let diff = forecast.profit - v.profit;
+        return card(
+          supplier.name,
+          '<div class="pad">' +
+            sub(supplier.note) +
+            '<div class="options">' +
+            supplier.grades
+              .map((g) =>
+                btn(
+                  "grade:" + j + ":" + g,
+                  g + " ★",
+                  g === grade ? "active" : "",
+                ),
+              )
+              .join("") +
+            "</div><label>Vraagprijs · " +
+            euro(q.ask / 100) +
+            '</label><p>Mijn bod per stuk</p><div class="offerbox"><input aria-label="Bod ' +
+            supplier.name +
+            '" id="bid' +
+            j +
+            '" type="number" step=".01" min=".01" max="' +
+            q.ask / 100 +
+            '" value="' +
+            ((bid ?? Math.round(q.ask * 0.9)) / 100).toFixed(2) +
+            '" required>' +
+            btn("bid:" + j, "Bieden") +
+            "</div>" +
+            (bid !== undefined
+              ? '<p class="reply">' +
+                (q.rejected
+                  ? "“Dat is te laag. Kun je dichter bij onze vraagprijs komen?”"
+                  : q.counter
+                    ? "“Voor " + euro(price) + " per stuk kunnen we leveren.”"
+                    : "“Akkoord met " + euro(price) + " per stuk.”") +
+                "</p>"
+              : "") +
+            "</div>" +
+            row("Inkoop per duel", euro(product.stock * price)) +
+            row("Marge per verkocht stuk", euro(product.price - price)) +
+            row(
+              "Vraag",
+              fmt(forecast.items.find((a) => a.index === i)?.demand ?? 0),
+            ) +
+            row("Wachttijd", forecast.wait + " min") +
+            row("Service", forecast.satisfaction + "%") +
+            bar(forecast.satisfaction) +
+            row("Wijziging resultaat", (diff > 0 ? "+" : "") + euro(diff)) +
+            '<div class="pad">' +
+            btn(
+              "deal:" + i + ":" + j + ":" + grade + ":" + (q.cents ?? q.ask),
+              (q.cents ? "Akkoord voor " : "Neem offerte van ") + euro(price),
+              "primary",
+            ) +
+            "</div>",
+        );
+      })
+      .join("") +
+    "</div><p>Raming bij " +
+    temp +
+    " °C en " +
+    fmt(n) +
+    " bezoekers, met je huidige bezetting en voorraad. Het resultaat is voor alle kiosken samen.</p></div>"
+  );
+}
+
 function catering() {
   const model = settings(s.auto[2] ? {} : c),
     n = E.crowd(
@@ -342,6 +492,7 @@ function catering() {
     );
   const temp = [7, 15, 24][scenario],
     v = plan({ ...c, kitchen: model }, n, temp);
+  if (negotiating !== null) return negotiation(model, n, temp, v);
   let extra =
     plan(
       { ...c, kitchen: { ...model, crew: Math.min(200, model.crew + 10) } },
@@ -355,6 +506,11 @@ function catering() {
     '<article class="kiosk"><label>Volgend thuisduel · ' +
     fmt(n) +
     " bezoekers verwacht</label><h1>Stadionhoreca</h1></article>" +
+    (signed ? '<p role="status" class="reply">' + signed + "</p>" : "") +
+    row(
+      btn("trade:0", "Leveranciers vergelijken", "primary"),
+      "Klik op een inkoopprijs om per product te onderhandelen.",
+    ) +
     (s.auto[2]
       ? "<p>De assistent gebruikt het standaardplan. " +
         (E.allowed(s, 2) ? "Wijzig een instelling om zelf te beslissen." : "") +
@@ -386,7 +542,8 @@ function catering() {
         '<div class="scroll"><table><tr><th>Product</th><th>Inkoopprijs</th><th>Aantal</th><th>Prijs €</th><th>Vraag</th></tr>' +
           model.products
             .map((item, i) => {
-              let [name, cost] = catalogue[i],
+              let [name] = catalogue[i],
+                source = supply(c, i, item.stock),
                 d = v.items.find((a) => a.index === i);
               return (
                 "<tr><td>" +
@@ -396,7 +553,9 @@ function catering() {
                   item.enabled ? "active" : "",
                 ) +
                 "</td><td>" +
-                euro(cost) +
+                btn("trade:" + i, euro(source.cost) + " ↗") +
+                sub(stars(source.grade)) +
+                sub(source.name) +
                 "</td><td>" +
                 field("stock", i, item.stock, 0, 30000, 1) +
                 "</td><td>" +
@@ -436,6 +595,7 @@ function catering() {
           row("Wachttijd", v.wait + " min") +
           row("Gemiste verkopen", fmt(v.lost)) +
           row("Onverkocht", fmt(v.waste)) +
+          row("Kwaliteit", v.units ? v.quality.toFixed(1) + " / 5" : "—") +
           row("Service", v.satisfaction + "%") +
           bar(v.satisfaction) +
           '<p class="pad">' +
@@ -1598,6 +1758,9 @@ function render() {
         price: 1,
         crew: 2,
         offer: 2,
+        deal: 2,
+        bid: 2,
+        house: 2,
         menu: 2,
         extend: 5,
         buy: 8,
@@ -1717,6 +1880,22 @@ app.onclick = (e) => {
   if (k === "scenario") scenario = i;
   if (k === "agree") page = 0;
   if (k === "decide") window.scrollTo(0, 0);
+  if (k === "trade" || k === "page" || k === "closeTrade" || k === "reset") {
+    negotiating = k === "trade" ? i : null;
+    bids = [];
+    signed = "";
+    grades = [2, 3, 5];
+    window.scrollTo(0, 0);
+  }
+  if (k === "grade") {
+    grades[i] = +w;
+    bids[i] = undefined;
+  }
+  if (k === "bid") {
+    const input = document.querySelector("#bid" + i);
+    if (!input.reportValidity()) return;
+    bids[i] = Math.round(input.valueAsNumber * 100);
+  }
   if (k === "page") {
     page = i;
     league = null;
@@ -1796,6 +1975,21 @@ app.onclick = (e) => {
   if (!m && apply(s, action) && online) {
     moves.push(action);
     saveMoves();
+  }
+  if (k === "deal" || k === "house") {
+    let item = settings(c).products[i],
+      d = supply(c, i, item.stock);
+    signed =
+      catalogue[i][0] +
+      " · " +
+      d.name +
+      " · " +
+      stars(d.grade) +
+      " · " +
+      euro(d.cost) +
+      " per stuk";
+    negotiating = null;
+    window.scrollTo(0, 0);
   }
   if (m && ["press", "tactic"].includes(k)) m[k] = i;
   if (k === "join") {

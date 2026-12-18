@@ -842,3 +842,33 @@ main:has(.office) > button[data-a="duo"] {
 .compare b {
   color: inherit;
 }
+.quotes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.quotes h2 {
+  color: var(--mint);
+}
+.quotes .options button {
+  color: #ffdc91;
+}
+.offerbox {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reply {
+  padding: 14px;
+  background: #133437;
+  color: #9cf4df;
+  border-left: 3px solid var(--mint);
+}
+.trade .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 1120px) {
+  .quotes {
+    grid-template-columns: 1fr;
+  }
+}

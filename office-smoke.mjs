@@ -29,6 +29,18 @@ try {
         assert.equal(await field.inputValue(), v);
       }
       await click("offer:5");
+      await click("trade:0");
+      await p.locator("#bid2").fill("0.65");
+      await click("bid:2");
+      await p.getByText(/kunnen we leveren/).waitFor();
+      await click("deal:0:2:5:71");
+      await p
+        .getByRole("status")
+        .filter({ hasText: "De Meesterkeuken" })
+        .waitFor();
+      await p.reload();
+      await click("page:14");
+      await p.getByText("De Meesterkeuken", { exact: true }).waitFor();
       await p.screenshot({ path: "/tmp/plan27.jpg" });
     }
     await click("page:0");

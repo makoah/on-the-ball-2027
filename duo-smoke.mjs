@@ -37,6 +37,10 @@ try {
   await act(a, "agree:0");
   await act(a, "page:14");
   await act(a, "crew:115");
+  await act(a, "trade:0");
+  await a.locator("#bid2").fill("0.65");
+  await act(a, "bid:2");
+  await act(a, "deal:0:2:5:71");
   await act(a, "page:0");
   await act(a, "page:12");
   await act(a, "decide:0");

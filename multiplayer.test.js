@@ -67,3 +67,23 @@ test("horecaplan is rolgebonden, prijsgevoelig en wordt in het thuisduel gedeeld
     host.reports[0].catering.profit,
   );
 });
+import { quote, supply } from "./kitchen.js";
+test("onderhandelen per product met korting, weigering en kwaliteitsverschil", () => {
+  let s = E.begin(0, 5),
+    c = E.club(s),
+    base = plan(c, 18500);
+  assert.ok(quote(0, 4000, 2, 5, 10).rejected);
+  const counter = quote(0, 4000, 2, 5, 65);
+  assert.ok(counter.counter);
+  assert.equal(apply(s, "deal:0:2:5:10"), false);
+  assert.equal(apply(s, "deal:0:2:5:65"), true);
+  assert.equal(supply(c, 0, 4000).cost, counter.cents / 100);
+  assert.equal(supply(c, 0, 2000).cost, counter.ask / 100);
+  let after = plan(c, 18500);
+  assert.ok(after.items[0].demand > base.items[0].demand);
+  assert.ok(after.quality > base.quality);
+  assert.equal(after.items[1].cost, base.items[1].cost);
+  assert.equal(apply(s, "house:0"), true);
+  assert.deepEqual(plan(c, 18500), base);
+  assert.equal(apply(E.begin(0, 0), "deal:0:2:5:70"), false);
+});

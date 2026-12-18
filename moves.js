@@ -1,4 +1,4 @@
-import { edit } from "./kitchen.js";
+import { edit, sign } from "./kitchen.js";
 import * as E from "./engine.js";
 const cost = (p) => (p.skill - 55) * 25 + (32 - p.age) * 8,
   focus = ["K", "V", "M", "A", "Team"];
@@ -7,6 +7,22 @@ export function apply(s, action) {
     i = +(v ?? 0),
     c = E.club(s),
     p = c.players[i];
+  if (k === "deal" || k === "house") {
+    if (!E.allowed(s, 2) || !Number.isInteger(i) || i < 0 || i > 6)
+      return false;
+    if (k === "house") {
+      if (c.deals) delete c.deals[i];
+      return true;
+    }
+    const parts = action.split(":");
+    if (parts.length !== 5) return false;
+    const target = s.auto[2] ? { ...c, kitchen: undefined } : c;
+    if (!sign(target, i, +value, +parts[3], +parts[4])) return false;
+    c.deals = target.deals;
+    c.kitchen = target.kitchen;
+    s.auto[2] = false;
+    return true;
+  }
   if (["crew", "offer", "stock", "retail"].includes(k)) {
     if (!E.allowed(s, 2)) return false;
     if (s.auto[2]) c.kitchen = undefined;
