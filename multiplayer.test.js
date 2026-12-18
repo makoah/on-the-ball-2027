@@ -39,3 +39,31 @@ test("horeca telt op en vooruitspoelen stopt thuis", () => {
   assert.equal(E.forward(s), 1);
   assert.equal(E.pair(s)[0], s.id);
 });
+import { plan } from "./kitchen.js";
+import { apply } from "./moves.js";
+test("horecaplan is rolgebonden, prijsgevoelig en wordt in het thuisduel gedeeld", () => {
+  let host = E.begin(0, 5),
+    guest = E.begin(9, 0);
+  guest.clubs = structuredClone(host.clubs);
+  assert.equal(apply(guest, "crew:10"), false);
+  const c = E.club(host),
+    before = plan(c, 18500);
+  assert.ok(apply(host, "retail:0:5"));
+  assert.ok(plan(c, 18500).items[0].demand < before.items[0].demand);
+  assert.ok(apply(host, "stock:0:75"));
+  assert.ok(apply(host, "offer:5"));
+  assert.ok(apply(host, "crew:20"));
+  assert.ok(plan(c, 18500).wait > before.wait);
+  assert.equal(apply(host, "crew:-1"), false);
+  submit(guest, ["agree:0"]);
+  submit(host, ["agree:1", "decide:1"]);
+  const [one, two] = round([guest, host]);
+  assert.deepEqual(one.venue, two.venue);
+  assert.equal(two.venue.crew, 20);
+  assert.equal(two.venue.items.length, 6);
+  assert.ok(two.venue.items[0].count <= 75);
+  assert.equal(
+    host.reports[0].sales - two.venue.expenses,
+    host.reports[0].catering.profit,
+  );
+});

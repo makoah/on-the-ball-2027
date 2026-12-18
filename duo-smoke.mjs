@@ -35,8 +35,13 @@ try {
   await b.selectOption("#team", "9");
   await act(b, "reset:3");
   await act(a, "agree:0");
+  await act(a, "page:14");
+  await act(a, "crew:115");
+  await act(a, "page:0");
+  await act(a, "page:12");
   await act(a, "decide:0");
   await act(b, "agree:1");
+  await act(b, "page:12");
   await act(b, "decide:1");
   await act(a, "play");
   await a.getByText(/Jouw keuzes/).waitFor();
@@ -46,6 +51,7 @@ try {
     await a.locator(".match").innerText(),
     await b.locator(".match").innerText(),
   );
+  assert.match(await a.locator("body").innerText(), /115 mensen/);
   console.log(
     await a.locator(".match").innerText(),
     await a.locator(".turnover").innerText(),

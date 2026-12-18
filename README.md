@@ -39,3 +39,9 @@ Bij **Klaar voor de ronde** ontvangt de server je beslissingen. Zodra beide spel
 ## Horeca en seizoensdoelen
 
 Bespreek in de eerste ronde een doel met de voorzitter. Het bestuur beoordeelt dat na de laatste wedstrijd. Als directeur horeca zie je de bezetting, het gesimuleerde weer, verkoop per productgroep en omzet per bezoeker. De ontvangsten gaan naar de thuisclub. In solo kun je de assistent de uitduels laten afhandelen tot de volgende thuiswedstrijd of seizoenswissel. In een gedeelde competitie sla je per ronde je eigen herhaling over.
+
+## Mijn bureau
+
+Via de telefoon handel je het weekbesluit af. De televisie opent teletekst met de stand, speelronde en clubnieuws. Klik op het veld voor de stadiongegevens, op je papieren voor dossiers en op de laptop voor de kiosken. De meters onder de portretten geven bestuursvertrouwen, fansteun, een inschatting van het spelersmoreel op basis van fitheid en vorm, en een stafscore op basis van begeleiding, vertrouwen en financiën.
+
+De horecadirecteur bepaalt per product de bestelhoeveelheid en verkoopprijs. De inkoopprijzen van de leverancier liggen vast. Bestellingen en personeelsdiensten worden per thuiswedstrijd afgerekend. De planning blijft staan tot je haar wijzigt. De scenario's tonen schattingen bij verschillende temperaturen. Werkelijke opkomst, weer en personeelscapaciteit bepalen hoeveel er wordt verkocht.

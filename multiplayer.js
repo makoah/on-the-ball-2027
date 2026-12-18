@@ -38,6 +38,7 @@ export function round([a, b]) {
   a.clubs[b.id] = E.club(b);
   b.clubs[a.id] = E.club(a);
   const duel = a.live.ids.includes(b.id);
+  if (duel && a.live.ids[0] === b.id) a.live.venue = b.live.venue;
   const first = simulate(a, duel ? b : null);
   let second;
   if (duel) {

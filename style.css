@@ -571,3 +571,274 @@ button[data-a="duo"] {
     flex-wrap: wrap;
   }
 }
+input {
+  padding: 10px;
+  border: 1px solid #415471;
+  background: #0b1524;
+  color: white;
+  font: inherit;
+  border-radius: 7px;
+  max-width: 100%;
+}
+input[type="number"] {
+  width: 88px;
+  font-variant-numeric: tabular-nums;
+}
+input:focus {
+  outline: 2px solid var(--mint);
+}
+input:invalid {
+  border-color: salmon;
+}
+.office {
+  background: url(/office.webp) center/100% 100%;
+  position: relative;
+  aspect-ratio: 16/9;
+  padding: 0;
+  box-shadow: inset 0 0 40px #0005;
+}
+.officeInfo,
+.pin {
+  position: absolute;
+  background: #06121de8;
+  box-shadow: 0 6px 16px #0005;
+  color: white;
+  border: 1px solid #ffffff50;
+  border-radius: 25px;
+  padding: 10px 16px;
+  backdrop-filter: blur(8px);
+}
+.officeInfo {
+  left: 50%;
+  top: 4%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.pin {
+  transform: translate(-50%, -50%);
+  transition: 0.2s;
+}
+.pin:before {
+  content: "";
+  border-radius: 100%;
+  width: 9px;
+  height: 9px;
+  background: var(--mint);
+  box-shadow: 0 0 0 4px #54e9bf29;
+}
+.pin:hover,
+.ring {
+  background: #ffcf77;
+  color: #1c1c18;
+  transform: translate(-50%, -56%);
+}
+.ring:before {
+  background: #ae452c;
+}
+.people {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.people button {
+  padding: 12px;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  gap: 12px;
+}
+.people button:hover {
+  border-color: var(--mint);
+}
+.people button > div + div {
+  flex: 1;
+}
+.people .bar {
+  margin: 8px 0;
+}
+.people b {
+  float: right;
+  color: var(--mint);
+}
+.people .concern b {
+  color: #ff997e;
+}
+.concern .bar b {
+  background: #ff997e;
+}
+.face {
+  width: clamp(42px, 4.7vw, 80px);
+  aspect-ratio: 1;
+  background: url(/faces.webp) no-repeat;
+  background-size: 400% 300%;
+  border-radius: 50%;
+  flex: none;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 4%;
+  align-items: center;
+  padding: 4%;
+  background:
+    linear-gradient(100deg, #08101b88, #0d1928f7 38%),
+    url(/office.webp) center/cover;
+}
+.intro .face {
+  width: 100%;
+  border-radius: 16px;
+}
+.intro p {
+  font-size: 16px;
+  color: #dfe9f3;
+}
+.intro h1 {
+  margin-top: 15px;
+}
+.intro small {
+  color: #d8e6f4;
+}
+.phone {
+  max-width: 680px;
+  margin: 2vh auto;
+  text-align: center;
+  padding: 30px;
+  background: radial-gradient(ellipse at top, #225751, #121d2d 70%);
+  border-radius: 32px;
+}
+.phone .face {
+  width: 126px;
+  margin: 0 auto 15px;
+}
+.phone section {
+  margin-top: 25px;
+  text-align: left;
+}
+.tele {
+  font: bold 20px monospace;
+  background: black;
+  color: #ffef52;
+  padding: 3%;
+  max-width: 840px;
+  margin: auto;
+  border: 10px solid #283448;
+  border-radius: 25px;
+}
+.tele h1 {
+  background: #1642cc;
+  color: white;
+  padding: 10px;
+}
+.tele .row,
+.tele td,
+.tele th {
+  font: inherit;
+  color: #70ffea;
+}
+.tele .mine td {
+  color: #ffee33;
+}
+.tele td span {
+  font-weight: bold;
+}
+.kiosk {
+  background:
+    linear-gradient(90deg, #081522df, transparent),
+    url(/kiosk.webp) center/cover;
+  text-align: left;
+  padding: 5%;
+}
+.scenario {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.back {
+  margin: 0 0 18px;
+  color: var(--mint);
+}
+main:has(.office) header {
+  margin-bottom: 10px;
+}
+main:has(.office) > button[data-a="duo"] {
+  float: right;
+  margin: 0 0 8px;
+}
+.office {
+  clear: both;
+}
+.welcome article {
+  background-image: linear-gradient(#0b15255e, #0b1525ab), url(/office.webp);
+}
+@media (max-width: 1210px) {
+  .people {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .people button {
+    padding: 9px;
+  }
+}
+@media (max-width: 700px) {
+  .office {
+    aspect-ratio: 1.35;
+  }
+  .pin,
+  .officeInfo {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .pin:before {
+    display: none;
+  }
+  .pin:first-of-type {
+    margin-left: 5%;
+  }
+  .intro {
+    display: block;
+  }
+  .intro .face {
+    width: 100px;
+    margin: auto;
+  }
+  .intro > div:first-child {
+    text-align: center;
+    margin-bottom: 15px;
+  }
+  .intro h1 {
+    font-size: 22px;
+  }
+  .intro p {
+    font-size: 14px;
+  }
+  .people button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .people small {
+    font-size: 10px;
+  }
+  .phone {
+    padding: 15px;
+  }
+  .tele {
+    font-size: 14px;
+  }
+}
+.compare {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+}
+.compare .axis {
+  margin: 0 0 7px;
+  font-size: 12px;
+  color: inherit;
+}
+.compare b {
+  color: inherit;
+}

@@ -1,3 +1,4 @@
+import { catalogue, settings, plan } from "./kitchen.js";
 import { apply } from "./moves.js";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -61,7 +62,9 @@ const icons = {
 };
 function setup() {
   return (
-    '<div class="pad"><label>Startclub</label><p><select id="team">' +
+    '<div class="pad"><label>Voornaam</label><p><input id="manager" maxlength="25" value="' +
+    manager().replaceAll("'", "&#39;") +
+    '"></p><label>Startclub</label><p><select id="team">' +
     s.clubs
       .map(
         (a) =>
@@ -138,26 +141,325 @@ function progress() {
       "</div>",
   );
 }
-function catering() {
-  return card(
-    "Horeca · volgende thuiswedstrijd",
-    [-1, 0, 1, 2]
-      .map((n) =>
-        row(
-          btn(
-            "menu:" + n,
-            ["Buurtmenu", "Standaard", "Premium", "Luxe"][n + 1],
-            n === c.menu ? "active" : "",
-          ),
-          money(Math.round((E.crowd(c) * (c.food + n)) / 1000)) +
-            sub(-2 * n + " fanpunten") +
-            bar((100 * (c.food + n)) / (c.food + 2)),
+const euro = (n) =>
+  "€ " + n.toLocaleString("nl-NL", { maximumFractionDigits: 2 });
+const manager = () =>
+  (localStorage.getItem("aftrap.name") || "Marco")
+    .replace(/[^\p{L} '-]/gu, "")
+    .slice(0, 25) || "Marco";
+function portrait(i, n) {
+  const mood = n < 45 ? 0 : n < 68 ? 1 : 2;
+  return `<div aria-label="${["Ontevreden", "Neutraal", "Tevreden"][mood]}" role="img" class="face" style="background-position:${(i * 100) / 3}% ${mood * 50}%"></div>`;
+}
+function people() {
+  let xi = E.lineup(c),
+    fit = Math.round(xi.reduce((n, p) => n + p.fit, 0) / xi.length);
+  let morale = Math.round(
+    E.clamp(
+      fit * 0.6 +
+        20 +
+        c.form
+          .slice(0, 4)
+          .reduce((n, f) => n + (f === "W" ? 6 : f === "V" ? -9 : 0), 0),
+    ),
+  );
+  let staff = Math.round(
+    E.clamp(
+      30 +
+        c.coaches.reduce((a, b) => a + b, 0) * 3 +
+        c.trust * 0.26 -
+        (c.cash < 0 ? 24 : 0),
+    ),
+  );
+  return (
+    '<div class="people">' +
+    [
+      ["Directie", c.trust, "Vertrouwen", 15],
+      ["Fans", c.fans, "Fansteun", 11],
+      ["Spelers", morale, "Fitheid en vorm", 1],
+      ["Staf", staff, "Niveau en steun", 3],
+    ]
+      .map(([t, n, d, p], i) =>
+        btn(
+          "page:" + p,
+          portrait(i, n) +
+            "<div>" +
+            t +
+            " <b>" +
+            n +
+            "%</b>" +
+            bar(n) +
+            sub(d) +
+            "</div>",
+          n < 45 ? "concern" : "",
         ),
       )
-      .join(""),
+      .join("") +
+    "</div>"
+  );
+}
+function office() {
+  if (!s.week && !s.agreement) return meeting() + people();
+  const pending = !s.resolved && !s.auto[E.dilemma(s)[0]];
+  let opponent = s.clubs[E.pair(s).find((id) => id !== c.id)];
+  return `<article class="office">
+<div class="officeInfo">Speelronde ${s.week + 1} · ${E.pair(s)[0] === c.id ? "Thuis" : "Uit"} tegen ${opponent.name}</div>
+${[
+  [10, "Teletekst", 10, 33],
+  [11, "Stadion", 50, 43],
+  [12, pending ? "Telefoon · 1" : "Telefoon", 18, 72],
+  [13, "Dossiers", 50, 79],
+  [14, "Horeca", 85, 65],
+  [8, "Carrière", 89, 23],
+]
+  .map(
+    ([id, t, x, y]) =>
+      `<button style="left:${x}%;top:${y}%" data-a="page:${id}" class="pin ${id === 12 && pending ? "ring" : ""}">${t}</button>`,
+  )
+  .join("")}
+</article>${people()}${pending ? row(btn("page:12", "Neem op · " + E.dilemma(s)[1], "primary"), btn("page:15", "Seizoensdoel")) : row(btn("page:15", "Seizoensdoel"), btn("page:9", "Clubjournaal"))}${fastButton()}${progress()}`;
+}
+function telephone() {
+  let [j, title, desc] = E.dilemma(s);
+  return (
+    '<div class="phone">' +
+    portrait(0, c.trust) +
+    "<label>Noor de Graaf · voorzitter</label><h1>" +
+    (s.resolved ? "Gesprek afgerond" : "Binnenkomend gesprek") +
+    "</h1>" +
+    issue() +
+    btn("page:0", "Terug naar je bureau", "primary") +
+    "</div>"
+  );
+}
+function tv() {
+  return (
+    '<div class="tele">' +
+    row("AFTRAP TELETEKST", "P " + (801 + channel) + "   " + s.year) +
+    "<h1>" +
+    ["RANGLIJST", "PROGRAMMA", "CLUBNIEUWS"][channel] +
+    "</h1>" +
+    choices("channel", ["801 Stand", "802 Duels", "803 Nieuws"], channel) +
+    (channel === 0
+      ? standings(true)
+      : channel === 1
+        ? E.fixtures(s.week, c.league, !!s.balanced)
+            .map(([a, b]) => row(s.clubs[a].name, s.clubs[b].name))
+            .join("")
+        : journal(7)) +
+    "</div>"
+  );
+}
+function welcome() {
+  let [name, n, low, high] = E.objective(s);
+  return (
+    '<section class="intro"><div>' +
+    portrait(0, c.trust) +
+    sub("Noor de Graaf · voorzitter") +
+    "</div><div><label>Bestuurskamer · " +
+    s.year +
+    "</label><h1>Hallo " +
+    manager() +
+    ", " +
+    (s.history.length ? "welkom terug" : "welkom") +
+    " bij " +
+    c.name +
+    "!</h1><p>We verwachten veel van je als " +
+    (s.history.length ? "" : "onze nieuwe ") +
+    E.roles[s.role].toLowerCase() +
+    ". " +
+    (s.review ? s.review + ". " : "") +
+    "We willen dit seizoen minimaal " +
+    fmt(low) +
+    " " +
+    name +
+    " halen. " +
+    (s.role === 5
+      ? "Je bepaalt zelf wat er in de kiosken ligt, tegen welke prijs en met hoeveel mensen je werkt. Houd de rijen kort en let op wat je overhoudt."
+      : "Je begint met " +
+        money(c.cash) +
+        " in kas en " +
+        c.fans +
+        "% steun van de fans.") +
+    "</p><h3>Wat mag ik het bestuur beloven?</h3>" +
+    [low, high]
+      .map((x, i) =>
+        btn(
+          "agree:" + i,
+          (i ? "Ik ga voor " : "Ik beloof ") +
+            fmt(x) +
+            sub("Vertrouwen ±" + (i ? 12 : 6) + " bij de evaluatie"),
+          "choice",
+        ),
+      )
+      .join("") +
+    "</div></section>"
+  );
+}
+function staffing(model, n, temp) {
+  let options = [
+    ...new Set(
+      [-30, -15, 0, 15, 30].map((d) => E.clamp(model.crew + d, 10, 200)),
+    ),
+  ];
+  let estimates = options.map((crew) =>
+    plan({ ...c, kitchen: { ...model, crew } }, n, temp),
+  );
+  let max = Math.max(...estimates.map((x) => Math.abs(x.profit)), 1);
+  return card(
+    "Bezetting vergelijken",
+    '<div class="pad">' +
+      estimates
+        .map((v) =>
+          btn(
+            "crew:" + v.crew,
+            '<div class="axis">' +
+              v.crew +
+              " mensen · " +
+              v.wait +
+              " min<b>" +
+              euro(v.profit) +
+              "</b></div>" +
+              bar((Math.abs(v.profit) / max) * 100),
+            "compare " +
+              (v.crew === model.crew ? "active " : "") +
+              (v.profit < 0 ? "concern" : ""),
+          ),
+        )
+        .join("") +
+      sub(
+        "Klik op een bezetting om die over te nemen. De balk toont het verwachte resultaat. Rood betekent verlies.",
+      ) +
+      "</div>",
   );
 }
 
+function catering() {
+  const model = settings(s.auto[2] ? {} : c),
+    n = E.crowd(
+      c,
+      s.auto[1] ? (E.crowd(c, 26) >= c.seats * 0.88 ? 26 : 22) : c.price,
+    );
+  const temp = [7, 15, 24][scenario],
+    v = plan({ ...c, kitchen: model }, n, temp);
+  let extra =
+    plan(
+      { ...c, kitchen: { ...model, crew: Math.min(200, model.crew + 10) } },
+      n,
+      temp,
+    ).profit - v.profit;
+  let previous = s.reports.find((d) => d.club === s.id && d.catering);
+  const field = (k, i, x, min, max, step) =>
+    `<input aria-label="${k === "crew" ? "Medewerkers" : catalogue[i][0] + (k === "stock" ? " inkoop" : " prijs")}" type="number" min="${min}" max="${max}" step="${step}" data-input="${k}:${i}" value="${x}" ${!E.allowed(s, 2) || online?.ready ? "disabled" : ""}>`;
+  return (
+    '<article class="kiosk"><label>Volgend thuisduel · ' +
+    fmt(n) +
+    " bezoekers verwacht</label><h1>Stadionhoreca</h1></article>" +
+    (s.auto[2]
+      ? "<p>De assistent gebruikt het standaardplan. " +
+        (E.allowed(s, 2) ? "Wijzig een instelling om zelf te beslissen." : "") +
+        "</p>"
+      : "") +
+    '<div class="scenario">Reken met ' +
+    choices("scenario", ["7 °C", "15 °C", "24 °C"], scenario) +
+    "</div>" +
+    '<div class="metrics">' +
+    [
+      ["Omzet", v.turnover],
+      ["Inkoop", v.purchase],
+      ["Personeel", v.wages],
+      ["Resultaat", v.profit],
+    ]
+      .map(
+        ([t, x]) =>
+          "<section><label>" +
+          t +
+          "</label><strong>" +
+          euro(x) +
+          "</strong></section>",
+      )
+      .join("") +
+    "</div>" +
+    grid(
+      card(
+        "Assortiment en bestelling",
+        '<div class="scroll"><table><tr><th>Product</th><th>Inkoopprijs</th><th>Aantal</th><th>Prijs €</th><th>Vraag</th></tr>' +
+          model.products
+            .map((item, i) => {
+              let [name, cost] = catalogue[i],
+                d = v.items.find((a) => a.index === i);
+              return (
+                "<tr><td>" +
+                btn(
+                  "offer:" + i,
+                  (item.enabled ? "✓ " : "+ ") + name,
+                  item.enabled ? "active" : "",
+                ) +
+                "</td><td>" +
+                euro(cost) +
+                "</td><td>" +
+                field("stock", i, item.stock, 0, 30000, 1) +
+                "</td><td>" +
+                field("retail", i, item.price, 0.5, 20, 0.01) +
+                "</td><td>" +
+                (d ? fmt(d.demand) : "—") +
+                "</td></tr>"
+              );
+            })
+            .join("") +
+          '</table></div><p class="pad">Klik op een product om het aan of uit te zetten. De bestelling geldt voor elk thuisduel tot je haar wijzigt. Onverkochte voorraad vervalt na het duel. Bevestig invoer met Enter of Tab.</p>',
+      ) +
+        card(
+          "Verkoop per product · raming",
+          '<div class="pad">' +
+            v.items
+              .map(
+                (item) =>
+                  '<div class="axis">' +
+                  item.name +
+                  "<b>" +
+                  fmt(item.count) +
+                  " / " +
+                  fmt(item.stock) +
+                  " verkocht</b></div>" +
+                  bar((item.count / Math.max(1, item.stock)) * 100),
+              )
+              .join("") +
+            "</div>",
+        ),
+      card(
+        "Kioskteam",
+        row(
+          "Medewerkers" + sub("€ 88 per dienst"),
+          field("crew", 0, model.crew, 10, 200, 1),
+        ) +
+          row("Wachttijd", v.wait + " min") +
+          row("Gemiste verkopen", fmt(v.lost)) +
+          row("Onverkocht", fmt(v.waste)) +
+          row("Service", v.satisfaction + "%") +
+          bar(v.satisfaction) +
+          '<p class="pad">' +
+          (model.crew <= 190
+            ? "Met tien extra medewerkers verandert het resultaat met " +
+              euro(extra) +
+              ". "
+            : "") +
+          "Het weer en de werkelijke opkomst kunnen afwijken.</p>",
+      ) +
+        staffing(model, n, temp) +
+        (previous
+          ? card(
+              "Vorig thuisduel",
+              row("Omzet", euro(previous.sales)) +
+                row("Resultaat", euro(previous.catering.profit)) +
+                row("Onverkocht", fmt(previous.catering.waste)) +
+                row("Wachttijd", previous.catering.wait + " min"),
+            )
+          : "") +
+        historyChart(),
+    )
+  );
+}
 const key = "aftrap27.v1",
   app = document.querySelector("#app");
 let fresh = !localStorage.getItem(key),
@@ -168,9 +470,10 @@ let fresh = !localStorage.getItem(key),
   speed = 1,
   paused = false,
   timer,
-  selected = 0;
+  channel = 0,
+  scenario = 1;
 const nav = [
-  "Overzicht",
+  "Mijn bureau",
   "Selectie",
   "Tactiek",
   "Training",
@@ -180,6 +483,12 @@ const nav = [
   "Delegatie",
   "Carrière",
   "Clubjournaal",
+  "Teletekst",
+  "Stadion",
+  "Telefoon",
+  "Dossiers",
+  "Horeca",
+  "Bestuurskamer",
 ];
 const icon = (n) => '<i data-lucide="' + n + '"></i>',
   fmt = (n) => n.toLocaleString("nl-NL"),
@@ -336,7 +645,7 @@ function home() {
       hero() +
       metrics() +
       progress() +
-      (s.role === 5 ? catering() + historyChart() : "") +
+      btn("page:14", "Open horeca") +
       issue() +
       card(
         "Laatste berichten",
@@ -588,7 +897,7 @@ function business() {
   return (
     metrics() +
     strategy() +
-    catering() +
+    btn("page:14", "Horeca beheren", "active") +
     grid(
       card(
         "Kaartverkoop",
@@ -599,13 +908,15 @@ function business() {
                 "　" +
                 fmt(E.crowd(c, p)) +
                 " bezoekers",
-              money(Math.round((E.crowd(c, p) * (p + c.food + c.menu)) / 1000)),
+              money(
+                Math.round(
+                  (E.crowd(c, p) * p + plan(c, E.crowd(c, p)).profit) / 1000,
+                ),
+              ),
             ),
           )
           .join("") +
-          '<p class="pad">Raming per thuisduel inclusief € ' +
-          (c.food + c.menu) +
-          " horeca per bezoeker. Capaciteit " +
+          '<p class="pad">Raming inclusief horecaresultaat bij 15 °C. Capaciteit ' +
           fmt(c.seats) +
           ".</p>",
       ),
@@ -623,7 +934,9 @@ function business() {
           row(
             "Resultaat bij thuisduel",
             money(
-              Math.round((E.crowd(c) * (c.price + c.food + c.menu)) / 1000) -
+              Math.round(
+                (E.crowd(c) * c.price + plan(c, E.crowd(c)).profit) / 1000,
+              ) -
                 fixed +
                 income(true),
             ),
@@ -890,13 +1203,21 @@ function stadium(m) {
           ),
         '<strong class="turnover">€ ' + fmt(a.total) + "</strong>",
       ) +
+        (v.expenses
+          ? row("Inkoop en personeel", euro(v.expenses)) +
+            row("Resultaat tot nu toe", euro(a.total - v.expenses)) +
+            row(
+              "Bezetting · wachttijd",
+              v.crew + " mensen · ca. " + v.wait + " min",
+            )
+          : "") +
         salesChart(v, m.minute) +
         a.items
           .map((item) =>
             row(
               item.name +
                 sub(fmt(item.count) + " × € " + item.price) +
-                bar((100 * item.total) / a.total),
+                bar((100 * item.total) / Math.max(1, a.total)),
               "€ " + fmt(item.total),
             ),
           )
@@ -919,41 +1240,7 @@ function meeting() {
     );
   }
   if (s.week !== 0) return "";
-  let [name, n, low, high] = E.objective(s);
-  return card(
-    "Seizoensgesprek · " + c.name,
-    '<div class="pad"><label>Noor de Graaf · voorzitter</label><h3>' +
-      (s.history.length ? "Welkom terug" : "Aangenaam, ik ben Noor") +
-      "</h3><p>" +
-      (s.review ? s.review + ". " : "") +
-      "Als " +
-      E.roles[s.role].toLowerCase() +
-      " werk je dit seizoen met mij samen. We starten met " +
-      money(c.cash) +
-      " in kas en " +
-      c.fans +
-      "% fansteun. " +
-      (s.role === 5
-        ? "Bij normaal weer en volle tribunes verwacht ik ongeveer € " +
-          fmt(c.seats * (c.food + c.menu)) +
-          " per thuisduel. "
-        : "") +
-      "Wat durf je toe te zeggen?</p><h3>" +
-      name +
-      "</h3>" +
-      [low, high]
-        .map((x, i) =>
-          btn(
-            "agree:" + i,
-            (i ? "Ik mik op " : "Ik kies voor ") +
-              fmt(x) +
-              sub("Bestuursvertrouwen ±" + (i ? 12 : 6) + " bij de evaluatie"),
-            "choice",
-          ),
-        )
-        .join("") +
-      "</div>",
-  );
+  return welcome();
 }
 const onlineKey = "aftrap.duo",
   stored = () => JSON.parse(localStorage.getItem(onlineKey) || "null");
@@ -1219,7 +1506,7 @@ function render() {
   }
   if (!online) localStorage.setItem(key, JSON.stringify(s));
   let pages = [
-    home,
+    office,
     squad,
     () => grid(pitch(), tactics()),
     training,
@@ -1246,8 +1533,51 @@ function render() {
     delegation,
     career,
     () => reports() + card("Clubjournaal", journal(100)),
+    tv,
+    () =>
+      hero() +
+      grid(
+        card(
+          "Tribunes",
+          row("Capaciteit", fmt(c.seats)) +
+            row("Verwachte opkomst", fmt(E.crowd(c))) +
+            bar((100 * E.crowd(c)) / c.seats) +
+            row("Kaartprijs", euro(c.price)) +
+            row(
+              btn("page:6", "Kaartverkoop"),
+              btn("page:14", "Naar de kiosken", "primary"),
+            ),
+        ),
+        historyChart() + fastButton(),
+      ),
+    telephone,
+    home,
+    catering,
+    () =>
+      meeting() + people() + progress() + card("Bestuursberichten", journal(5)),
   ];
-  app.innerHTML = `<aside><div class="brand">${icon("Goal")} AFTRAP <em>2027</em></div><div class="club">${badge(c.id, 40)}<div>${c.name}${sub(E.roles[s.role])}</div></div><nav>${nav.map((t, i) => ([0, 1, 6].includes(i) ? "<label>" + { 0: "Kantoor", 1: "Voetbal", 6: "Organisatie" }[i] + "</label>" : "") + btn("page:" + i, icon(Object.keys(icons)[i]) + t, !m && page === i ? "active" : "")).join("")}</nav><footer>${icon("Check")} ${online ? "Gedeelde competitie" : "Lokaal opgeslagen"}</footer></aside><main><header><div><label>${E.countries[c.league]}　/　Seizoen ${s.year}–${String(s.year + 1).slice(-2)}</label><h1>${m ? "Wedstrijdcentrum" : nav[page]}</h1></div><span>${icon("CalendarDays")} ${dt.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })}${m || s.fired || online?.ready || online?.invite ? "" : btn("play", (online ? "Klaar voor de ronde " : "Wedstrijd spelen ") + icon("Play"), "primary")}</span></header>${m ? live() : (online ? banner() : page === 0 ? duoButton() : "") + pages[page]()}</main>`;
+  app.innerHTML = `<aside><div class="brand">${icon("Goal")} AFTRAP <em>2027</em></div><div class="club">${badge(c.id, 40)}<div>${c.name}${sub(E.roles[s.role])}</div></div><nav>${nav
+    .slice(0, 10)
+    .map(
+      (t, i) =>
+        ([0, 1, 6].includes(i)
+          ? "<label>" +
+            { 0: "Kantoor", 1: "Voetbal", 6: "Organisatie" }[i] +
+            "</label>"
+          : "") +
+        btn(
+          "page:" + i,
+          icon(Object.keys(icons)[i]) + t,
+          !m && page === i ? "active" : "",
+        ),
+    )
+    .join(
+      "",
+    )}</nav><footer>${icon("Check")} ${online ? "Gedeelde competitie" : "Lokaal opgeslagen"}</footer></aside><main><header><div><label>${E.countries[c.league]}　/　Seizoen ${s.year}–${String(s.year + 1).slice(-2)}</label><h1>${m ? "Wedstrijdcentrum" : nav[page]}</h1></div><span>${icon("CalendarDays")} ${dt.toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" })}${m || s.fired || online?.ready || online?.invite ? "" : btn("play", (online ? "Klaar voor de ronde " : "Wedstrijd spelen ") + icon("Play"), "primary")}</span></header>${m ? live() : (online ? banner() : page === 0 ? duoButton() : "") + pages[page]()}</main>`;
+  if (!m && page)
+    document
+      .querySelector("main")
+      .insertAdjacentHTML("afterbegin", btn("page:0", "← Mijn bureau", "back"));
   if (online && !m)
     for (let b of app.querySelectorAll("button")) {
       const k = b.dataset.a.split(":")[0];
@@ -1266,6 +1596,8 @@ function render() {
         auto: +v,
         decide: E.dilemma(s)[0],
         price: 1,
+        crew: 2,
+        offer: 2,
         menu: 2,
         extend: 5,
         buy: 8,
@@ -1301,6 +1633,24 @@ function render() {
       render();
     }, 820 / speed);
 }
+app.onchange = (e) => {
+  const input = e.target;
+  if (input.id === "manager") {
+    localStorage.setItem("aftrap.name", input.value);
+    return;
+  }
+  if (!input.dataset.input || busy) return;
+  const [k, i] = input.dataset.input.split(":");
+  const action = k + ":" + (k === "crew" ? "" : i + ":") + input.valueAsNumber;
+  if (input.validity.valid && apply(s, action) && online) {
+    moves.push(action);
+    saveMoves();
+  }
+  render();
+};
+app.onkeydown = (e) => {
+  if (e.key === "Enter" && e.target.matches("input")) e.target.blur();
+};
 app.onclick = (e) => {
   let action = e.target.closest("button")?.dataset.a;
   if (!action) return;
@@ -1363,6 +1713,10 @@ app.onclick = (e) => {
       pos: document.querySelector("#line").value,
       ...(invite ? { room: invite[1], invite: invite[2] } : {}),
     });
+  if (k === "channel") channel = i;
+  if (k === "scenario") scenario = i;
+  if (k === "agree") page = 0;
+  if (k === "decide") window.scrollTo(0, 0);
   if (k === "page") {
     page = i;
     league = null;
@@ -1372,7 +1726,7 @@ app.onclick = (e) => {
   if (k === "forward") {
     if (online) {
       if (!s.resolved && !s.auto[E.dilemma(s)[0]]) {
-        page = 0;
+        page = 12;
         render();
         document.querySelector(".choice")?.scrollIntoView();
         return;
@@ -1394,7 +1748,7 @@ app.onclick = (e) => {
     if (online && (s.resolved || s.auto[E.dilemma(s)[0]]))
       return request("ready", { moves });
     if (!E.start(s)) {
-      page = 0;
+      page = 12;
       render();
       document.querySelector(".choice")?.scrollIntoView({ block: "center" });
       return;

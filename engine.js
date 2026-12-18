@@ -1,3 +1,4 @@
+import { plan } from "./kitchen.js";
 export const countries = ["Nederland", "België", "Duitsland"];
 const teams = [
   "FC Rijnstad",
@@ -402,7 +403,10 @@ export function start(s) {
           : Number(c.cash < 800 || Math.random() < 0.3),
     );
   }
-  if (s.auto[2]) c.menu = c.fans < 65 ? -1 : 1;
+  if (s.auto[2]) {
+    c.menu = 0;
+    c.kitchen = undefined;
+  }
   if (s.auto[1]) c.price = crowd(c, 26) >= c.seats * 0.88 ? 26 : 22;
   if (s.auto[9]) advise(c);
   if (s.role === 4) c.focus = s.position;
@@ -560,7 +564,11 @@ export function finish(s, results = new Map()) {
     home = m.ids[0] === s.id,
     v = venue(s),
     turnover = sales(v, 90).total,
-    gate = home ? Math.round((v.attendance * c.price + turnover) / 1000) : 0;
+    gate = home
+      ? Math.round(
+          (v.attendance * c.price + turnover - (v.expenses || 0)) / 1000,
+        )
+      : 0;
   if (s.auto[12]) c.plan = c.cash < 500 ? 1 : 0;
   if (s.auto[13]) c.strategy = 0;
   let sponsor = sponsorship(c, home, Math.random());
@@ -570,7 +578,9 @@ export function finish(s, results = new Map()) {
   if (c.strategy === 2) change(c, { fans: 2, rep: 1 });
   let attendance = home ? v.attendance : 0;
   if (home) {
-    change(c, { fans: -2 * c.menu });
+    change(c, {
+      fans: v.expenses ? Math.round((v.satisfaction - 72) / 9) : -2 * c.menu,
+    });
   }
   c.cash += net;
   if (c.cash < 0) c.trust = clamp(c.trust - 10);
@@ -619,6 +629,17 @@ export function finish(s, results = new Map()) {
     net: c.cash - s.weekStart,
     attendance,
     sales: home ? turnover : 0,
+    catering:
+      home && v.expenses
+        ? {
+            profit: v.profit,
+            wait: v.wait,
+            waste: v.waste,
+            expenses: v.expenses,
+            lost: v.lost,
+            items: v.items,
+          }
+        : null,
     weather: v.weather,
     temp: v.temp,
     goals: m.g[side],
@@ -838,27 +859,13 @@ export function venue(s) {
           : "Regen"
         : pick(["Helder", "Bewolkt", "Halfbewolkt"]);
     const attendance = Math.round(crowd(h) * (rain ? 0.93 : 1));
-    const hot = temp < 12 ? 0.42 : 0.16,
-      cold = temp > 18 ? 0.54 : 0.32;
-    const revenue =
-      attendance *
-      Math.max(0.5, h.food + h.menu) *
-      (rain ? 1.06 : 1) *
-      (temp > 18 || temp < 10 ? 1.08 : 1);
     m.venue = {
       temp,
       weather,
       attendance,
       seats: h.seats,
       host: h.name,
-      items: ["Warme dranken", "Koude dranken", "Snacks"].map((name, i) => {
-        let price = [3, 4, 5][i];
-        return {
-          name,
-          price,
-          count: Math.round((revenue * [hot, cold, 1 - hot - cold][i]) / price),
-        };
-      }),
+      ...plan(h, attendance, temp, rain),
     };
   }
   return m.venue;
@@ -871,11 +878,11 @@ export function sales(v, min) {
       (min >= 45 ? 0.29 : 0) +
       (0.16 * Math.max(0, min - 45)) / 45;
     let count = Math.floor(
-      a.count * (min === 90 ? 1 : fraction ** [0.9, 1, 1.15][i]),
+      a.count * (min === 90 ? 1 : fraction ** ([0.9, 1, 1.15][i] ?? 1)),
     );
-    return { ...a, count, total: count * a.price };
+    return { ...a, count, total: Math.round(count * a.price * 100) / 100 };
   });
-  return { items, total: items.reduce((a, b) => a + b.total, 0) };
+  return { items, total: Math.round(items.reduce((a, b) => a + b.total, 0)) };
 }
 export function objective(s) {
   const c = club(s),

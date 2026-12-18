@@ -1,11 +1,19 @@
+import { edit } from "./kitchen.js";
 import * as E from "./engine.js";
 const cost = (p) => (p.skill - 55) * 25 + (32 - p.age) * 8,
   focus = ["K", "V", "M", "A", "Team"];
 export function apply(s, action) {
-  const [k, v] = action.split(":"),
+  const [k, v, value] = action.split(":"),
     i = +(v ?? 0),
     c = E.club(s),
     p = c.players[i];
+  if (["crew", "offer", "stock", "retail"].includes(k)) {
+    if (!E.allowed(s, 2)) return false;
+    if (s.auto[2]) c.kitchen = undefined;
+    if (!edit(c, k, i, +(value ?? 0))) return false;
+    s.auto[2] = false;
+    return true;
+  }
   const jobs = {
     strategy: 13,
     plan: 12,

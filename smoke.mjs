@@ -26,6 +26,7 @@ try {
   await act("agree:0");
   for (let i = 1; i < 10; i++) await act("page:" + i);
   await act("page:0");
+  await act("page:12");
   await act("decide:0");
   await act("play");
   await act("speed");
@@ -45,6 +46,7 @@ try {
   await p.goto(new URL("./dist/Aftrap-2027.html", import.meta.url).href);
   await act("reset:4");
   await act("agree:0");
+  await act("page:12");
   assert.ok(await p.locator('[data-a="decide:0"]').isDisabled());
   await act("play");
   await act("sim");
